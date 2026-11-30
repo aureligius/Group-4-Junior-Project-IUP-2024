@@ -1,4 +1,5 @@
 using System.Text;
+using CarbonKickers.Api.Services;
 using CarbonKickers.Application.Admin;
 using CarbonKickers.Application.Badges;
 using CarbonKickers.Application.Challenges;
@@ -55,11 +56,13 @@ builder.Services.AddScoped<ITripService, TripService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ITripHistoryService, TripHistoryService>();
 builder.Services.AddScoped<ILeaderboardService, LeaderboardService>();
+builder.Services.AddScoped<IWeeklyLeagueProvisioner, WeeklyLeagueProvisioner>();
 builder.Services.AddScoped<ILeagueService, LeagueService>();
 builder.Services.AddScoped<IChallengeService, ChallengeService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
-builder.Services.AddScoped<IUserAuthService, UserAuthService>();
 builder.Services.AddScoped<IUserSearchService, UserSearchService>();
+builder.Services.AddScoped<IUserProfileService, UserProfileService>();
+builder.Services.AddHostedService<WeeklyLeagueBackgroundService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -112,6 +115,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+//
 app.UseHttpsRedirection();
 
 app.UseAuthentication();

@@ -39,6 +39,7 @@ public sealed class LeaderboardService : ILeaderboardService
                         user.Id,
                         user.Username,
                         trip.Co2SavedKg,
+                        trip.XpEarned,
                     }
             )
             .ToListAsync();
@@ -50,13 +51,10 @@ public sealed class LeaderboardService : ILeaderboardService
                 UserId = group.Key.Id,
                 group.Key.Username,
                 WeeklyCo2SavedKg = group.Sum(item => item.Co2SavedKg),
-
-                // Must match TripService's XP rule:
-                // XP = floor(saved kg × 10) for each trip.
-                WeeklyXp = group.Sum(item => (int)Math.Floor(item.Co2SavedKg * 10)),
+                WeeklyXp = group.Sum(item => item.XpEarned),
             })
-            .OrderByDescending(item => item.WeeklyCo2SavedKg)
-            .ThenByDescending(item => item.WeeklyXp)
+            .OrderByDescending(item => item.WeeklyXp)
+            .ThenByDescending(item => item.WeeklyCo2SavedKg)
             .ThenBy(item => item.Username)
             .Select(
                 (item, index) =>

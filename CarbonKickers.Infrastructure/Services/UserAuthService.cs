@@ -51,10 +51,34 @@ public sealed class UserAuthService : IUserAuthService
             return new(false, "This username is already taken.", null);
         }
 
+        int? baselineModeId = null;
+
+        if (request.DefaultBaselineTransportModeId.HasValue)
+        {
+            var requestedMode = await _db.TransportModes.SingleOrDefaultAsync(mode =>
+                mode.Id == request.DefaultBaselineTransportModeId.Value && mode.IsActive
+            );
+
+            if (requestedMode is null)
+            {
+                return new(false, "Selected usual transport mode was not found or is inactive.", null);
+            }
+
+            baselineModeId = requestedMode.Id;
+        }
+        else
+        {
+            baselineModeId = await _db
+                .TransportModes.Where(mode => mode.IsActive && mode.ModeName.ToLower() == "car")
+                .Select(mode => (int?)mode.Id)
+                .FirstOrDefaultAsync();
+        }
+
         var user = new User
         {
             Username = username,
-            Email = email
+            Email = email,
+            DefaultBaselineTransportModeId = baselineModeId,
         };
 
         user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);

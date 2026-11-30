@@ -19,8 +19,8 @@ public sealed record ChallengeResponse(
     string OpponentUsername,
     DateTime StartDate,
     DateTime EndDate,
-    double ChallengerSavedKg,
-    double OpponentSavedKg,
+    int ChallengerXp,
+    int OpponentXp,
     string Status,
     string? WinnerUsername,
     bool IsCurrentUserChallenger

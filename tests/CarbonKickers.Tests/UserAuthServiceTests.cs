@@ -1,3 +1,4 @@
+using CarbonKickers.Domain.Entities;
 using CarbonKickers.Infrastructure.Services;
 using CarbonKickers.Shared.Contracts;
 
@@ -86,5 +87,34 @@ public sealed class UserAuthServiceTests
 
         Assert.False(result.Succeeded);
         Assert.Equal("Invalid email or password.", result.Error);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_SetsProvidedOrDefaultCarBaseline()
+    {
+        await using var db = TestDb.Create();
+
+        var bicycle = new TransportMode { ModeName = "Bicycle", EmissionFactorPerKm = 0 };
+        var car = new TransportMode { ModeName = "Car", EmissionFactorPerKm = 0.192 };
+        db.TransportModes.AddRange(bicycle, car);
+        await db.SaveChangesAsync();
+
+        var service = new UserAuthService(db);
+
+        var bikeUserResult = await service.RegisterAsync(
+            new RegisterRequest("BikeUser", "bike@example.com", "strong-password", bicycle.Id)
+        );
+        var defaultUserResult = await service.RegisterAsync(
+            new RegisterRequest("DefaultUser", "default@example.com", "strong-password")
+        );
+
+        Assert.True(bikeUserResult.Succeeded);
+        Assert.True(defaultUserResult.Succeeded);
+
+        var bikeUser = db.Users.Single(u => u.Username == "BikeUser");
+        var defaultUser = db.Users.Single(u => u.Username == "DefaultUser");
+
+        Assert.Equal(bicycle.Id, bikeUser.DefaultBaselineTransportModeId);
+        Assert.Equal(car.Id, defaultUser.DefaultBaselineTransportModeId);
     }
 }

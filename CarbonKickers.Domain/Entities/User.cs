@@ -11,6 +11,8 @@ public class User
     public int GreenXp { get; private set; } = 0;
     public double TotalCo2SavedKg { get; private set; } = 0.0;
     public UserRole Role { get; set; } = UserRole.Member;
+    public int? DefaultBaselineTransportModeId { get; set; }
+    public TransportMode? DefaultBaselineTransportMode { get; set; }
 
     public void Register() 
     { 

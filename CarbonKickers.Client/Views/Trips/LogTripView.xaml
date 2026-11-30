@@ -23,7 +23,7 @@
         <StackPanel Margin="36,24,36,24">
             <StackPanel x:Name="PageHeader" Margin="0,0,0,24">
                 <TextBlock Text="LOG A TRIP" Style="{StaticResource Text.ScreenTitle}"/>
-                <TextBlock Text="Pick exact places so we can measure your route and the one you'd normally take."
+                <TextBlock Text="Pick exact places and how you travelled—personal savings use your profile baseline."
                            Style="{StaticResource Text.Subtitle}"/>
             </StackPanel>
 
@@ -59,26 +59,39 @@
                         <TextBlock Text="Type at least 3 letters, then pick a suggestion." Style="{StaticResource Text.Muted}"
                                    FontSize="12" Margin="0,6,0,0"/>
 
-                        <Grid Margin="0,22,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="16"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="How you travelled" Style="{StaticResource Text.Label}"/>
-                                <ComboBox x:Name="TransportModeComboBox" DisplayMemberPath="Name"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="Your usual ride" Style="{StaticResource Text.Label}"/>
-                                <ComboBox x:Name="BaselineModeComboBox" DisplayMemberPath="Name"/>
-                            </StackPanel>
-                        </Grid>
-                        <TextBlock Text="Your CO₂ saving is measured against your usual ride. Greener than usual earns Green XP."
-                                   Style="{StaticResource Text.Muted}" FontSize="12" Margin="0,8,0,24"/>
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="How you travelled" Style="{StaticResource Text.Label}"/>
+                            <ComboBox x:Name="TransportModeComboBox" DisplayMemberPath="Name"/>
+                        </StackPanel>
 
+                        <Border Margin="0,16,0,0" Padding="14,12" Background="{StaticResource Brush.Ground}" CornerRadius="6">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock x:Name="BaselineSummaryText" VerticalAlignment="Center"
+                                               Foreground="{StaticResource Brush.Text}" FontWeight="SemiBold"
+                                               Text="Personal baseline: loading..."/>
+                                    <Button x:Name="ChangeBaselineButton" Content="Change usual ride"
+                                            HorizontalAlignment="Right" Style="{StaticResource Button.Link}"
+                                            Click="ChangeBaselineButton_Click"/>
+                                </Grid>
+                                <StackPanel x:Name="BaselineEditorPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="BaselineModeComboBox" DisplayMemberPath="Name"/>
+                                        <Button x:Name="SaveBaselineButton" Grid.Column="2" Content="SAVE BASELINE"
+                                                Style="{StaticResource Button.GameSmall}" Click="SaveBaselineButton_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        
                         <Button x:Name="SaveTripButton" Content="SAVE TRIP" Style="{StaticResource Button.Game}"
-                                HorizontalAlignment="Stretch" Click="SaveTripButton_Click"/>
+                                Margin="0,20,0,0" HorizontalAlignment="Stretch" Click="SaveTripButton_Click"/>
 
                         <TextBlock x:Name="ErrorText" Style="{StaticResource Text.Error}" Visibility="Collapsed"
                                    Margin="0,14,0,0"/>

@@ -9,10 +9,22 @@
                 <TextBlock Style="{StaticResource Text.ScreenTitle}" Text="LEADERBOARD" />
 
             </Grid>
-            <TextBlock Style="{StaticResource Text.Subtitle}" Text="This week's players ranked by CO₂ saved through greener trips." />
+            <TextBlock Style="{StaticResource Text.Subtitle}" Text="This week's players ranked by Green XP earned through greener trips." />
 
             <ContentControl Margin="0,24,0,0" Style="{StaticResource ArcadePanel}">
                 <StackPanel>
+                    <Border
+                        x:Name="BaselineBanner"
+                        Margin="0,0,0,16"
+                        Style="{StaticResource GameInset}"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Name="BaselineBannerText"
+                            FontSize="12"
+                            Foreground="{StaticResource Brush.GameMuted}"
+                            TextWrapping="Wrap" />
+                    </Border>
+
                     <!--  Column headings  -->
                     <Grid Margin="16,0,16,8">
                         <Grid.ColumnDefinitions>

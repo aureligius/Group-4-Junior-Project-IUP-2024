@@ -52,6 +52,7 @@ public partial class DashboardView : UserControl
 
             ShowWeek(dashboard.LastSevenDays);
 
+            await LoadProfileBaselineAsync();
             await LoadGamificationSummaryAsync(dashboard);
 
         }
@@ -65,6 +66,23 @@ public partial class DashboardView : UserControl
         }
 
         await LoadBadgesAsync();
+    }
+
+    private async Task LoadProfileBaselineAsync()
+    {
+        try
+        {
+            var profile = await _shell.Api.GetMyProfileAsync();
+
+            if (!string.IsNullOrWhiteSpace(profile.DefaultBaselineTransportModeName))
+            {
+                BaselineRunText.Text = $"  ·  vs. usual {profile.DefaultBaselineTransportModeName}";
+            }
+        }
+        catch
+        {
+            BaselineRunText.Text = "";
+        }
     }
 
     private async Task LoadGamificationSummaryAsync(DashboardResponse dashboard)
@@ -91,7 +109,7 @@ public partial class DashboardView : UserControl
             var entry = leaderboard.CurrentUser;
 
             CompeteStatusText.Text =
-                $"You're ranked #{entry.Rank} this week · {entry.WeeklyCo2SavedKg:F1} kg saved";
+                $"You're ranked #{entry.Rank} this week · {entry.WeeklyXp:N0} XP";
 
             LeaderboardTileText.Text = $"You're #{entry.Rank} this week · {entry.WeeklyXp:N0} XP";
         }
@@ -184,7 +202,7 @@ public partial class DashboardView : UserControl
         {
             TierText.Text = "No active league";
             TierDot.Fill = (Brush)FindResource("Brush.Tier.Bronze");
-            NextTierText.Text = "Weekly leagues have not been created yet.";
+            NextTierText.Text = "Log a trip to enter this week's league.";
 
             XpProgress.BeginAnimation(
                 RangeBase.ValueProperty,

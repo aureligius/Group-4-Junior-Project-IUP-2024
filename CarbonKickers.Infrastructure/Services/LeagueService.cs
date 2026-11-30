@@ -8,15 +8,27 @@ namespace CarbonKickers.Infrastructure.Services;
 
 public sealed class LeagueService : ILeagueService
 {
-    private readonly AppDbContext _db;
+    private const int MinimumPlayersForRelegation = 4;
+    private const int RelegationSpots = 2;
 
-    public LeagueService(AppDbContext db)
+    private readonly AppDbContext _db;
+    private readonly IWeeklyLeagueProvisioner _provisioner;
+
+    public LeagueService(AppDbContext db, IWeeklyLeagueProvisioner? provisioner = null)
     {
         _db = db;
+        _provisioner = provisioner ?? new WeeklyLeagueProvisioner(db);
+    }
+
+    public Task EnsureCurrentWeekLeaguesAsync()
+    {
+        return _provisioner.EnsureCurrentWeekLeaguesAsync();
     }
 
     public async Task<IReadOnlyList<LeagueTierResponse>> GetTiersAsync()
     {
+        await _provisioner.EnsureCurrentWeekLeaguesAsync();
+
         var now = DateTime.UtcNow;
 
         // Current weekly leagues are a snapshot. Do not let rule edits
@@ -49,6 +61,8 @@ public sealed class LeagueService : ILeagueService
 
     public async Task JoinEligibleCurrentLeagueAsync(User user)
     {
+        await _provisioner.EnsureCurrentWeekLeaguesAsync();
+
         var now = DateTime.UtcNow;
 
         // A user stays in the first league they join during this week.
@@ -74,21 +88,29 @@ public sealed class LeagueService : ILeagueService
             return;
         }
 
-        var eligibleLeague = await _db
-            .Leagues.Where(league =>
-                league.StartDate <= now
-                && league.EndDate > now
-                && league.MinXp <= user.GreenXp
-                && league.MaxXp >= user.GreenXp
-            )
-            .OrderByDescending(league => league.MinXp)
-            .FirstOrDefaultAsync();
+        var activeLeagues = await _db
+            .Leagues.AsNoTracking()
+            .Where(league => league.StartDate <= now && league.EndDate > now)
+            .OrderBy(league => league.MinXp)
+            .ToListAsync();
 
-        if (eligibleLeague is null)
+        var targetIndex = activeLeagues.FindLastIndex(league =>
+            league.MinXp <= user.GreenXp && league.MaxXp >= user.GreenXp
+        );
+
+        if (targetIndex < 0)
         {
-            // The admin has not created the current week's leagues yet.
             return;
         }
+
+        targetIndex = await ApplyRelegationIfEligibleAsync(
+            user.Id,
+            now,
+            activeLeagues,
+            targetIndex
+        );
+
+        var eligibleLeague = activeLeagues[targetIndex];
 
         _db.LeagueParticipants.Add(
             new LeagueParticipant
@@ -100,6 +122,74 @@ public sealed class LeagueService : ILeagueService
                 JoinedAt = now,
             }
         );
+    }
+
+    private async Task<int> ApplyRelegationIfEligibleAsync(
+        Guid userId,
+        DateTime now,
+        IReadOnlyList<League> activeLeagues,
+        int xpTargetIndex
+    )
+    {
+        var previousLeague = await _db
+            .LeagueParticipants.AsNoTracking()
+            .Where(participant => participant.UserId == userId)
+            .Join(
+                _db.Leagues.AsNoTracking(),
+                participant => participant.LeagueId,
+                league => league.Id,
+                (_, league) => league
+            )
+            .Where(league => league.EndDate <= now)
+            .OrderByDescending(league => league.EndDate)
+            .FirstOrDefaultAsync();
+
+        if (previousLeague is null)
+        {
+            return xpTargetIndex;
+        }
+
+        var previousStandings = await ComputeStandingsAsync(
+            previousLeague.Id,
+            previousLeague.StartDate,
+            previousLeague.EndDate,
+            userId
+        );
+
+        if (previousStandings.Count < MinimumPlayersForRelegation)
+        {
+            return xpTargetIndex;
+        }
+
+        var userStanding = previousStandings.FirstOrDefault(entry => entry.IsCurrentUser);
+
+        if (userStanding is null || userStanding.Rank <= previousStandings.Count - RelegationSpots)
+        {
+            return xpTargetIndex;
+        }
+
+        var previousTierIndex = -1;
+        for (var i = 0; i < activeLeagues.Count; i++)
+        {
+            if (
+                string.Equals(
+                    activeLeagues[i].TierName,
+                    previousLeague.TierName,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                previousTierIndex = i;
+                break;
+            }
+        }
+
+        if (previousTierIndex <= 0)
+        {
+            return xpTargetIndex;
+        }
+
+        return Math.Min(xpTargetIndex, previousTierIndex - 1);
     }
 
     public async Task<CurrentLeagueResponse?> GetCurrentLeagueAsync(Guid userId)
@@ -142,9 +232,35 @@ public sealed class LeagueService : ILeagueService
             return null;
         }
 
+        var standings = await ComputeStandingsAsync(
+            league.Id,
+            league.StartDate,
+            league.EndDate,
+            userId
+        );
+
+        return new CurrentLeagueResponse(
+            league.Id,
+            league.TierName,
+            league.MinXp,
+            league.MaxXp,
+            league.StartDate,
+            league.EndDate,
+            standings.Count,
+            standings
+        );
+    }
+
+    private async Task<IReadOnlyList<LeagueStandingResponse>> ComputeStandingsAsync(
+        int leagueId,
+        DateTime startDate,
+        DateTime endDate,
+        Guid currentUserId
+    )
+    {
         var participants = await _db
             .LeagueParticipants.AsNoTracking()
-            .Where(participant => participant.LeagueId == league.Id)
+            .Where(participant => participant.LeagueId == leagueId)
             .Join(
                 _db.Users.AsNoTracking(),
                 participant => participant.UserId,
@@ -159,10 +275,15 @@ public sealed class LeagueService : ILeagueService
             .TripLogs.AsNoTracking()
             .Where(trip =>
                 participantIds.Contains(trip.UserId)
-                && trip.LoggedAt >= league.StartDate
-                && trip.LoggedAt < league.EndDate
+                && trip.LoggedAt >= startDate
+                && trip.LoggedAt < endDate
             )
-            .Select(trip => new { trip.UserId, trip.Co2SavedKg })
+            .Select(trip => new
+            {
+                trip.UserId,
+                trip.Co2SavedKg,
+                trip.XpEarned,
+            })
             .ToListAsync();
 
         var scoresByUser = tripScores
@@ -172,11 +293,11 @@ public sealed class LeagueService : ILeagueService
                 group => new
                 {
                     Co2SavedKg = group.Sum(trip => trip.Co2SavedKg),
-                    XpEarned = group.Sum(trip => (int)Math.Floor(trip.Co2SavedKg * 10)),
+                    XpEarned = group.Sum(trip => trip.XpEarned),
                 }
             );
 
-        var standings = participants
+        return participants
             .Select(participant =>
             {
                 scoresByUser.TryGetValue(participant.UserId, out var score);
@@ -189,8 +310,8 @@ public sealed class LeagueService : ILeagueService
                     XpEarned = score?.XpEarned ?? 0,
                 };
             })
-            .OrderByDescending(item => item.Co2SavedKg)
-            .ThenByDescending(item => item.XpEarned)
+            .OrderByDescending(item => item.XpEarned)
+            .ThenByDescending(item => item.Co2SavedKg)
             .ThenBy(item => item.Username)
             .Select(
                 (item, index) =>
@@ -199,20 +320,9 @@ public sealed class LeagueService : ILeagueService
                         item.Username,
                         item.Co2SavedKg,
                         item.XpEarned,
-                        item.UserId == userId
+                        item.UserId == currentUserId
                     )
             )
             .ToList();
-
-        return new CurrentLeagueResponse(
-            league.Id,
-            league.TierName,
-            league.MinXp,
-            league.MaxXp,
-            league.StartDate,
-            league.EndDate,
-            participants.Count,
-            standings
-        );
     }
 }

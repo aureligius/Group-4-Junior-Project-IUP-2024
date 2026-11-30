@@ -64,6 +64,70 @@ public sealed class TripLogTests
     }
 
     [Fact]
+    public void CalculateSavings_ComputesStandardizedXpIndependentlyOfPersonalBaseline()
+    {
+        var walk = new TransportMode
+        {
+            ModeName = "Walk",
+            EmissionFactorPerKm = 0
+        };
+
+        var bicycle = new TransportMode
+        {
+            ModeName = "Bicycle",
+            EmissionFactorPerKm = 0
+        };
+
+        var car = new TransportMode
+        {
+            ModeName = "Car",
+            EmissionFactorPerKm = 0.192
+        };
+
+        var trip = new TripLog
+        {
+            DistanceKm = 5,
+            BaselineDistanceKm = 5,
+            TransportMode = walk,
+            BaselineTransportMode = bicycle
+        };
+
+        trip.CalculateSavings(new ClimatiqEmissionService(), car);
+
+        Assert.Equal(0, trip.Co2SavedKg);
+        Assert.Equal(9, trip.XpEarned);
+    }
+
+    [Fact]
+    public void CalculateSavings_RewardsShortWalkMoreThanLongBusTrip()
+    {
+        var walk = new TransportMode { ModeName = "Walk", EmissionFactorPerKm = 0 };
+        var bus = new TransportMode { ModeName = "Bus", EmissionFactorPerKm = 0.089 };
+        var car = new TransportMode { ModeName = "Car", EmissionFactorPerKm = 0.192 };
+        var emissionService = new ClimatiqEmissionService();
+
+        var shortWalk = new TripLog
+        {
+            DistanceKm = 5,
+            BaselineDistanceKm = 5,
+            TransportMode = walk,
+            BaselineTransportMode = car
+        };
+        shortWalk.CalculateSavings(emissionService, car);
+
+        var longBus = new TripLog
+        {
+            DistanceKm = 30,
+            BaselineDistanceKm = 30,
+            TransportMode = bus,
+            BaselineTransportMode = car
+        };
+        longBus.CalculateSavings(emissionService, car);
+
+        Assert.True(shortWalk.XpEarned > longBus.XpEarned);
+    }
+
+    [Fact]
     public void CalculateEmissions_RejectsNegativeDistance()
     {
         var service = new ClimatiqEmissionService();

@@ -11,18 +11,25 @@ public class Challenge
     public DateTime EndDate { get; set; }
     public double ChallengerSavedKg { get; set; }
     public double OpponentSavedKg { get; set; }
+    public int ChallengerXp { get; set; }
+    public int OpponentXp { get; set; }
     public ChallengeStatus Status { get; set; } = ChallengeStatus.Pending;
     public Guid? WinnerId { get; private set; }
 
-    public void AcceptChallenge()
+    public void AcceptChallenge() => AcceptChallenge(DateTime.UtcNow);
+
+    public void AcceptChallenge(DateTime acceptedAtUtc)
     {
+        var duration = EndDate - StartDate;
+        StartDate = acceptedAtUtc;
+        EndDate = acceptedAtUtc + duration;
         Status = ChallengeStatus.Accepted;
     }
 
     public Guid ResolveWinner()
     {
         Status = ChallengeStatus.Completed;
-        WinnerId = ChallengerSavedKg >= OpponentSavedKg ? ChallengerId : OpponentId;
+        WinnerId = ChallengerXp >= OpponentXp ? ChallengerId : OpponentId;
         return WinnerId.Value;
     }
 }

@@ -29,6 +29,12 @@ public class AppDbContext : DbContext
             entity.HasIndex(u => u.Email).IsUnique();
             entity.HasIndex(u => u.Username).IsUnique();
             entity.Property(u => u.Role).HasConversion<string>();
+
+            entity
+                .HasOne(u => u.DefaultBaselineTransportMode)
+                .WithMany()
+                .HasForeignKey(u => u.DefaultBaselineTransportModeId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // Configure Transport-mode
@@ -110,6 +116,13 @@ public class AppDbContext : DbContext
                 .WithMany(b => b.UserBadges)
                 .HasForeignKey(ub => ub.BadgeId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure League
+        modelBuilder.Entity<League>(entity =>
+        {
+            entity.HasKey(l => l.Id);
+            entity.HasIndex(l => new { l.TierName, l.StartDate, l.EndDate }).IsUnique();
         });
 
         // Configure LeagueParticipant

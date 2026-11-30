@@ -11,12 +11,12 @@
 ## 2. Core Features & Domain Scope
 When generating code, database schemas, API endpoints, or UI views, align with these six core modules:
 
-1. **The Arena (PvP Battles):** Head-to-head friend challenges and weekly community leagues competing for the lowest carbon footprint.
-2. **Smart Logging:** External API integrations (Google Maps for transport distance, Climatiq for emission factors) to automate and verify CO2 savings calculations.
-3. **Progression System:** Gamification layer featuring "Green XP," unlockable badges, league tiers (Bronze to Diamond), and virtual rewards for consistent eco-friendly habits.
-4. **Trip Tracking:** Start/end trip recording paired with distance calculation.
-5. **Carbon Emission Calculation:** Core calculation engine estimating CO2 emissions per logged trip.
-6. **Impact Dashboard:** Historical data visualization showing cumulative CO2 "kicked" out of the atmosphere over time.
+1. **The Arena (PvP Battles):** Head-to-head friend challenges (starting on acceptance and scored by Green XP) and automated weekly community leagues with bottom-2 relegation.
+2. **Smart Logging:** External API integrations (Google Places Autocomplete and Google Routes API for single-call distance measurement) combined with database-driven `TransportMode` emission factors (`ClimatiqEmissionService`) for personal CO₂ savings and standardized Green XP.
+3. **Progression System:** Gamification layer featuring standardized "Green XP," unlockable badges, league tiers (Bronze to Diamond), and weekly leaderboards.
+4. **Trip Tracking:** Start/end trip recording paired with route distance calculation.
+5. **Carbon Emission Calculation:** Hybrid engine calculating personal CO₂ kicked against the user's profile baseline and standardized Green XP against the active `Car` reference mode.
+6. **Impact Dashboard:** Historical data visualization showing cumulative CO₂ "kicked" out of the atmosphere and a 7-day daily chart.
 
 ---
 
@@ -24,19 +24,19 @@ When generating code, database schemas, API endpoints, or UI views, align with t
 This project uses a strict **3-Tier Architecture** (Presentation → Application/API → Data):
 
 1. **Presentation Tier (Desktop Client):**
-   - **Framework:** WPF (Windows Presentation Foundation) on .NET / C#.
-   - **Pattern:** **MVVM (Model-View-ViewModel)**. Keep `.xaml.cs` code-behind minimal; place UI state and commands in ViewModels.
+   - **Framework:** WPF (Windows Presentation Foundation) on .NET 10 / C#.
+   - **Pattern:** Event-driven WPF views (`Views/`) communicating through a centralized `ApiClient` service.
    - **Communication:** Communicates exclusively with the Backend Web API via `HttpClient` (JSON over HTTPS).
 2. **Application Tier (Backend API):**
-   - **Framework:** ASP.NET Core Web API (C# / .NET).
-   - **Responsibilities:** Authentication, business logic, PvP/league rules, CO2 calculations, and proxying calls to external APIs (**Google Maps API**, **Climatiq API**).
+   - **Framework:** ASP.NET Core Web API (C# / .NET 10).
+   - **Responsibilities:** JWT authentication, business logic, PvP/league rules, automated weekly league provisioning (`WeeklyLeagueBackgroundService`), CO₂/XP calculations, and proxying calls to external APIs (**Google Places & Google Routes APIs**).
 3. **Data Tier (Database):**
-   - **Database:** PostgreSQL (administered locally via pgAdmin 4).
+   - **Database:** PostgreSQL (Neon in production; administered locally via pgAdmin 4).
    - **ORM / Data Access:** Entity Framework Core with `Npgsql.EntityFrameworkCore.PostgreSQL` (Code-First migrations).
 4. **Infrastructure & Tooling:**
-   - **Cloud & Hosting:** Microsoft Azure (API hosting & managed secrets).
+   - **Cloud & Hosting:** Docker container deployed on Vercel (`Dockerfile.vercel`, `vercel.json`) + Neon PostgreSQL.
    - **Version Control:** Git & GitHub.
-   - **IDE:** Visual Studio Code (with C# and `.NET Install Tool` extensions).
+   - **Documentation:** See [docs/use-case-and-erd.md](use-case-and-erd.md) for current Use Case diagrams and ERD.
 
 ---
 
@@ -55,29 +55,17 @@ CarbonKickers.slnx
     └── CarbonKickers.Tests/    # Unit & Integration Tests
 ```
 
----
-
-## 5. Strict Agent Guardrails
-> **CRITICAL RULES FOR AI CODING AGENTS:**
-> 1. **No Direct DB Access from WPF:** `CarbonKickers.Client` must NEVER reference Entity Framework Core, `Npgsql`, or `DbContext`. All data operations must go through `CarbonKickers.Api`.
-> 2. **No External API Keys in WPF:** Google Maps and Climatiq integrations live strictly in `CarbonKickers.Api`. The desktop client must never hold third-party API keys.
-> 3. **No Hardcoded Secrets:** Never commit API keys, database passwords, or connection strings to source files or `appsettings.json`.
-> 4. **Use Shared DTOs:** Never expose EF Core database entity models directly from API controllers; always map to DTOs defined in `CarbonKickers.Shared`.
-
-### Secrets & Configuration Handling
-- **Local Development:** Store connection strings and API keys in `CarbonKickers.Api` using `.NET Secret Manager` (`dotnet user-secrets set ...`).
-- **Production (Azure):** Load credentials via Azure Key Vault or Azure App Service Environment Variables.
 
 ---
 
-## 6. Team & Domain Ownership
+## 5. Team & Domain Ownership
 - **Josh Jovancio** (`24/536680/TK/59554`) — Back-End (`CarbonKickers.Api`, PostgreSQL, External APIs)
 - **Aurellia Safa Madrim** (`24/546878/TK/60781`) — Front-End (`CarbonKickers.Client`, WPF / MVVM)
 - **Musa Hanif Moeljawan** (`24/533080/TK/59061`) — UI/UX (Design system, layouts, user flows)
 
 ---
 
-## 7. Build, Run & Database Commands
+## 6. Build, Run & Database Commands
 Run commands from the repository root:
 
 - **Build entire solution:** `dotnet build`

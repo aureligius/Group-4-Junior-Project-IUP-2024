@@ -62,6 +62,9 @@ namespace CarbonKickers.Infrastructure.Migrations
                     b.Property<double>("ChallengerSavedKg")
                         .HasColumnType("double precision");
 
+                    b.Property<int>("ChallengerXp")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -70,6 +73,9 @@ namespace CarbonKickers.Infrastructure.Migrations
 
                     b.Property<double>("OpponentSavedKg")
                         .HasColumnType("double precision");
+
+                    b.Property<int>("OpponentXp")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("timestamp with time zone");
@@ -115,6 +121,9 @@ namespace CarbonKickers.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TierName", "StartDate", "EndDate")
+                        .IsUnique();
 
                     b.ToTable("Leagues");
                 });
@@ -303,11 +312,17 @@ namespace CarbonKickers.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<double>("StandardizedCo2SavedKg")
+                        .HasColumnType("double precision");
+
                     b.Property<int>("TransportModeId")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("XpEarned")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -325,6 +340,9 @@ namespace CarbonKickers.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("DefaultBaselineTransportModeId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -349,6 +367,8 @@ namespace CarbonKickers.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DefaultBaselineTransportModeId");
 
                     b.HasIndex("Email")
                         .IsUnique();
@@ -437,6 +457,16 @@ namespace CarbonKickers.Infrastructure.Migrations
                     b.Navigation("BaselineTransportMode");
 
                     b.Navigation("TransportMode");
+                });
+
+            modelBuilder.Entity("CarbonKickers.Domain.Entities.User", b =>
+                {
+                    b.HasOne("CarbonKickers.Domain.Entities.TransportMode", "DefaultBaselineTransportMode")
+                        .WithMany()
+                        .HasForeignKey("DefaultBaselineTransportModeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DefaultBaselineTransportMode");
                 });
 
             modelBuilder.Entity("CarbonKickers.Domain.Entities.UserBadge", b =>

@@ -9,7 +9,7 @@ namespace CarbonKickers.Client.Views.League;
 
 public partial class LeagueView : UserControl
 {
-    private const int PromotionSpots = 3;
+    private const int MinimumPlayersForRelegation = 4;
     private const int RelegationSpots = 2;
 
     private readonly IShell _shell;
@@ -58,7 +58,7 @@ public partial class LeagueView : UserControl
             if (_league is null)
             {
                 ShowNoLeague(
-                    "No weekly league is available yet. Ask an admin to create this week's leagues."
+                    "You haven't joined this week's league yet. Log a greener trip to enter."
                 );
                 return;
             }
@@ -120,23 +120,20 @@ public partial class LeagueView : UserControl
         var deep = (Brush)FindResource("Brush.GameDeep");
         var raised = (Brush)FindResource("Brush.GameRaised");
 
-        var relegationStart = Math.Max(PromotionSpots, standings.Count - RelegationSpots);
+        var hasRelegation = standings.Count >= MinimumPlayersForRelegation;
+        var relegationStart = standings.Count - RelegationSpots;
 
         StandingsItems.ItemsSource = standings
             .Select(entry =>
             {
                 var (divider, text, brush) =
-                    entry.Rank == PromotionSpots + 1
-                        ? (Visibility.Visible, "Promotion zone above", gold)
-                    : entry.Rank == relegationStart + 1 && standings.Count > PromotionSpots
+                    hasRelegation && entry.Rank == relegationStart + 1
                         ? (Visibility.Visible, "Relegation zone below", coral)
                     : (Visibility.Collapsed, "", muted);
 
                 return new StandingRow(
                     $"#{entry.Rank}",
-                    entry.Rank <= PromotionSpots ? gold
-                        : entry.Rank > relegationStart ? coral
-                        : muted,
+                    hasRelegation && entry.Rank > relegationStart ? coral : muted,
                     entry.IsCurrentUser ? $"{entry.Username} (you)" : entry.Username,
                     entry.IsCurrentUser ? FontWeights.Bold : FontWeights.Normal,
                     entry.XpEarned.ToString("N0"),

@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Net.Http;
 using CarbonKickers.Client.Services;
@@ -10,6 +10,7 @@ namespace CarbonKickers.Client.Views.Authentication;
 public partial class LoginWindow : Window
 {
     private readonly ApiClient _apiClient = new();
+    private bool _baselineModesLoaded;
 
     public LoginWindow()
     {
@@ -27,7 +28,7 @@ public partial class LoginWindow : Window
 
     private void ShowLoginButton_Click(object sender, RoutedEventArgs e) => ShowLoginForm();
 
-    private void ShowRegisterForm()
+    private async void ShowRegisterForm()
     {
         LoginPanel.Visibility = Visibility.Collapsed;
         RegisterPanel.Visibility = Visibility.Visible;
@@ -38,6 +39,28 @@ public partial class LoginWindow : Window
         RegisterButton.IsDefault = true;
 
         RegisterUsernameTextBox.Focus();
+
+        if (!_baselineModesLoaded)
+        {
+            await LoadRegisterBaselineModesAsync();
+        }
+    }
+
+    private async Task LoadRegisterBaselineModesAsync()
+    {
+        try
+        {
+            var modes = await _apiClient.GetTransportModesAsync();
+            RegisterBaselineComboBox.ItemsSource = modes;
+            RegisterBaselineComboBox.SelectedItem =
+                modes.FirstOrDefault(mode => mode.Name.Equals("Car", StringComparison.OrdinalIgnoreCase))
+                ?? modes.FirstOrDefault();
+            _baselineModesLoaded = true;
+        }
+        catch
+        {
+            // Registration still works with the server's default baseline if modes fail to load.
+        }
     }
 
     private void ShowLoginForm()
@@ -124,10 +147,14 @@ public partial class LoginWindow : Window
 
         try
         {
+            var selectedBaselineId =
+                (RegisterBaselineComboBox.SelectedItem as TransportModeResponse)?.Id;
+
             var request = new RegisterRequest(
                 RegisterUsernameTextBox.Text.Trim(),
                 RegisterEmailTextBox.Text.Trim(),
-                RegisterPasswordBox.Password
+                RegisterPasswordBox.Password,
+                selectedBaselineId
             );
 
             var error = await _apiClient.RegisterAsync(request);

@@ -15,6 +15,8 @@ public partial class LogTripView : UserControl
     private readonly IShell _shell;
     private readonly ApiClient _apiClient;
     private IReadOnlyList<LeagueTierResponse> _tiers = [];
+    private IReadOnlyList<TransportModeResponse> _modes = [];
+    private int? _profileBaselineModeId;
     private PlaceSuggestionResponse? _selectedOrigin;
     private PlaceSuggestionResponse? _selectedDestination;
 
@@ -43,20 +45,23 @@ public partial class LogTripView : UserControl
         {
             var modesTask = _apiClient.GetTransportModesAsync();
             var tiersTask = _apiClient.GetLeagueTiersAsync();
+            var profileTask = TryGetProfileAsync();
 
-            await Task.WhenAll(modesTask, tiersTask);
+            await Task.WhenAll(modesTask, tiersTask, profileTask);
 
             var modes = await modesTask;
+            _modes = modes;
             _tiers = await tiersTask;
+            var profile = await profileTask;
 
             TransportModeComboBox.ItemsSource = modes;
             BaselineModeComboBox.ItemsSource = modes;
 
-            TransportModeComboBox.SelectedItem = modes.FirstOrDefault(mode =>
-                mode.Name == "Bicycle"
-            );
+            TransportModeComboBox.SelectedItem =
+                modes.FirstOrDefault(mode => mode.Name == "Bicycle")
+                ?? modes.FirstOrDefault();
 
-            BaselineModeComboBox.SelectedItem = modes.FirstOrDefault(mode => mode.Name == "Car");
+            ApplyProfileBaseline(profile);
         }
         catch (HttpRequestException)
         {
@@ -67,6 +72,72 @@ public partial class LogTripView : UserControl
         {
             ShowError("Loading transport modes timed out. Open this screen again to retry.");
             SaveTripButton.IsEnabled = false;
+        }
+        catch (InvalidOperationException exception)
+        {
+            ShowError(exception.Message);
+            SaveTripButton.IsEnabled = false;
+        }
+    }
+
+    private async Task<UserProfileResponse?> TryGetProfileAsync()
+    {
+        try
+        {
+            return await _apiClient.GetMyProfileAsync();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void ApplyProfileBaseline(UserProfileResponse? profile)
+    {
+        var baseline = _modes.FirstOrDefault(mode => mode.Id == profile?.DefaultBaselineTransportModeId)
+            ?? _modes.FirstOrDefault(mode => mode.Name.Equals("Car", StringComparison.OrdinalIgnoreCase))
+            ?? _modes.FirstOrDefault();
+
+        _profileBaselineModeId = baseline?.Id;
+        BaselineModeComboBox.SelectedItem = baseline;
+        BaselineSummaryText.Text = baseline is null
+            ? "Personal baseline: Car (default)"
+            : $"Personal baseline: {baseline.Name}";
+    }
+
+    private void ChangeBaselineButton_Click(object sender, RoutedEventArgs e)
+    {
+        var isOpening = BaselineEditorPanel.Visibility != Visibility.Visible;
+        BaselineEditorPanel.Visibility = isOpening ? Visibility.Visible : Visibility.Collapsed;
+        ChangeBaselineButton.Content = isOpening ? "Cancel" : "Change usual ride";
+    }
+
+    private async void SaveBaselineButton_Click(object sender, RoutedEventArgs e)
+    {
+        ErrorText.Visibility = Visibility.Collapsed;
+
+        if (BaselineModeComboBox.SelectedItem is not TransportModeResponse selectedMode)
+        {
+            ShowError("Select your usual ride first.");
+            return;
+        }
+
+        SaveBaselineButton.IsEnabled = false;
+
+        try
+        {
+            var updatedProfile = await _apiClient.UpdateMyBaselineAsync(selectedMode.Id);
+            ApplyProfileBaseline(updatedProfile);
+            BaselineEditorPanel.Visibility = Visibility.Collapsed;
+            ChangeBaselineButton.Content = "Change usual ride";
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            SaveBaselineButton.IsEnabled = true;
         }
     }
 
@@ -210,12 +281,6 @@ public partial class LogTripView : UserControl
             return;
         }
 
-        if (BaselineModeComboBox.SelectedItem is not TransportModeResponse baselineMode)
-        {
-            ShowError("Select a comparison transport mode.");
-            return;
-        }
-
         SaveTripButton.IsEnabled = false;
         SaveTripButton.Content = "SAVING...";
 
@@ -228,7 +293,7 @@ public partial class LogTripView : UserControl
                 Destination = _selectedDestination.FormattedAddress,
                 DestinationPlaceId = _selectedDestination.PlaceId,
                 TransportModeId = transportMode.Id,
-                BaselineTransportModeId = baselineMode.Id,
+                BaselineTransportModeId = _profileBaselineModeId,
             };
 
             var result = await _apiClient.CreateTripAsync(request);
@@ -238,16 +303,17 @@ public partial class LogTripView : UserControl
                 + $"{result.DistanceKm:F2} km";
 
             BaselineDistanceResultText.Text =
-                $"Comparison route ({FormatRouteMode(result.BaselineRouteMode)}): "
+                $"Personal baseline ({FormatRouteMode(result.BaselineRouteMode)}): "
                 + $"{result.BaselineDistanceKm:F2} km";
 
             EmittedResultText.Text = $"Your CO₂ emitted: {result.Co2EmittedKg:F2} kg";
 
-            BaselineEmittedResultText.Text = $"Comparison CO₂: {result.BaselineCo2EmittedKg:F2} kg";
+            BaselineEmittedResultText.Text = $"Baseline CO₂: {result.BaselineCo2EmittedKg:F2} kg";
 
-            RouteSummaryText.Text =
-                $"By {result.TransportModeName.ToLowerInvariant()} instead of "
-                + $"{result.BaselineTransportModeName.ToLowerInvariant()} · {result.DistanceKm:F2} km";
+            RouteSummaryText.Text = result.Co2SavedKg <= 0 && result.XpEarned > 0
+                ? $"By {result.TransportModeName.ToLowerInvariant()} (vs. your usual {result.BaselineTransportModeName.ToLowerInvariant()}) · +{result.XpEarned:N0} Green XP"
+                : $"By {result.TransportModeName.ToLowerInvariant()} instead of your usual "
+                  + $"{result.BaselineTransportModeName.ToLowerInvariant()} · {result.DistanceKm:F2} km";
 
             var estimates = new List<string>();
 

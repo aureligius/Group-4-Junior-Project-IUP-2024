@@ -9,7 +9,7 @@
                 <TextBlock Style="{StaticResource Text.ScreenTitle}" Text="WEEKLY LEAGUE" />
 
             </Grid>
-            <TextBlock Style="{StaticResource Text.Subtitle}" Text="Leagues run Monday to Sunday. Your next week's tier is based on your total Green XP; standings are based on CO₂ saved this week." />
+            <TextBlock Style="{StaticResource Text.Subtitle}" Text="Leagues run Monday to Sunday. Standings are ranked by Green XP earned this week." />
 
             <Grid Margin="0,24,0,0">
                 <Grid.ColumnDefinitions>
