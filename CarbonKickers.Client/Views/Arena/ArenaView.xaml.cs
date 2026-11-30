@@ -92,9 +92,9 @@ public partial class ArenaView : UserControl
             .OrderBy(challenge => challenge.EndDate)
             .Select(challenge =>
             {
-                var mine = MySavedKg(challenge);
-                var theirs = OpponentSavedKg(challenge);
-                var total = Math.Max(Math.Max(mine, theirs), 0.1);
+                var mine = MyXp(challenge);
+                var theirs = OpponentXp(challenge);
+                var total = Math.Max(Math.Max(mine, theirs), 1);
 
                 var (status, brush) =
                     mine > theirs ? ("You're ahead", gold)
@@ -108,10 +108,10 @@ public partial class ArenaView : UserControl
                     OpponentName(challenge),
                     $"{status} · {daysLeft} day{(daysLeft == 1 ? "" : "s")} left",
                     brush,
-                    100 * mine / total,
-                    100 * theirs / total,
-                    $"{mine:F1} kg",
-                    $"{theirs:F1} kg"
+                    100.0 * mine / total,
+                    100.0 * theirs / total,
+                    $"{mine:N0} XP",
+                    $"{theirs:N0} XP"
                 );
             })
             .ToList();
@@ -139,7 +139,7 @@ public partial class ArenaView : UserControl
 
                 return new ResultRow(
                     $"vs {OpponentName(challenge)}",
-                    $"You {MySavedKg(challenge):F1} kg · them {OpponentSavedKg(challenge):F1} kg · ended {challenge.EndDate.ToLocalTime():d MMM}",
+                    $"You {MyXp(challenge):N0} XP · them {OpponentXp(challenge):N0} XP · ended {challenge.EndDate.ToLocalTime():d MMM}",
                     result.Text,
                     result.Brush
                 );
@@ -293,18 +293,18 @@ public partial class ArenaView : UserControl
             : challenge.ChallengerUsername;
     }
 
-    private static double MySavedKg(ChallengeResponse challenge)
+    private static int MyXp(ChallengeResponse challenge)
     {
         return challenge.IsCurrentUserChallenger
-            ? challenge.ChallengerSavedKg
-            : challenge.OpponentSavedKg;
+            ? challenge.ChallengerXp
+            : challenge.OpponentXp;
     }
 
-    private static double OpponentSavedKg(ChallengeResponse challenge)
+    private static int OpponentXp(ChallengeResponse challenge)
     {
         return challenge.IsCurrentUserChallenger
-            ? challenge.OpponentSavedKg
-            : challenge.ChallengerSavedKg;
+            ? challenge.OpponentXp
+            : challenge.ChallengerXp;
     }
 
     private static int DaysBetween(ChallengeResponse challenge)

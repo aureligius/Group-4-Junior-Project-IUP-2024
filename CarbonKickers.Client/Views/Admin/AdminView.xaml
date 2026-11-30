@@ -90,13 +90,13 @@
                     <TextBlock
                         Margin="0,12,0,18"
                         Style="{StaticResource Text.GameMuted}"
-                        Text="Creates the Bronze, Silver, Gold, and Diamond leagues for the current Monday-to-Sunday period. Calling it again this week will not create duplicates."
+                        Text="Weekly leagues are created automatically every Monday from your active tier rules. Use this button to check or provision the current Monday-to-Sunday period immediately."
                         TextWrapping="Wrap" />
 
                     <Button
                         HorizontalAlignment="Left"
                         Click="CreateWeeklyLeaguesButton_Click"
-                        Content="CREATE CURRENT WEEK'S LEAGUES"
+                        Content="ENSURE CURRENT WEEK'S LEAGUES"
                         Style="{StaticResource Button.Game}" />
 
                     <TextBlock

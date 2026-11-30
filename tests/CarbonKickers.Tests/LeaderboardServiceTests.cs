@@ -65,4 +65,51 @@ public sealed class LeaderboardServiceTests
         Assert.Equal(2, result.CurrentUser.Rank);
         Assert.Equal(1.92, result.CurrentUser.WeeklyCo2SavedKg, 2);
     }
+
+    [Fact]
+    public async Task GetWeeklyAsync_ScoresEqualTripsEquallyDespiteDifferentBaselines()
+    {
+        await using var db = TestDb.Create();
+
+        var walk = new TransportMode { ModeName = "Walk", EmissionFactorPerKm = 0 };
+        var bicycle = new TransportMode { ModeName = "Bicycle", EmissionFactorPerKm = 0 };
+        var car = new TransportMode { ModeName = "Car", EmissionFactorPerKm = 0.192 };
+
+        var alice = new User { Username = "Alice", Email = "alice@example.com" };
+        var bob = new User { Username = "Bob", Email = "bob@example.com" };
+
+        var emissionService = new ClimatiqEmissionService();
+
+        var aliceTrip = new TripLog
+        {
+            UserId = alice.Id,
+            DistanceKm = 5,
+            BaselineDistanceKm = 5,
+            TransportMode = walk,
+            BaselineTransportMode = bicycle,
+            LoggedAt = DateTime.UtcNow,
+        };
+        aliceTrip.CalculateSavings(emissionService, car);
+
+        var bobTrip = new TripLog
+        {
+            UserId = bob.Id,
+            DistanceKm = 5,
+            BaselineDistanceKm = 5,
+            TransportMode = walk,
+            BaselineTransportMode = car,
+            LoggedAt = DateTime.UtcNow,
+        };
+        bobTrip.CalculateSavings(emissionService, car);
+
+        db.AddRange(walk, bicycle, car, alice, bob, aliceTrip, bobTrip);
+        await db.SaveChangesAsync();
+
+        var service = new LeaderboardService(db);
+        var result = await service.GetWeeklyAsync(alice.Id);
+
+        Assert.Equal(2, result.TopEntries.Count);
+        Assert.Equal(9, result.TopEntries[0].WeeklyXp);
+        Assert.Equal(result.TopEntries[0].WeeklyXp, result.TopEntries[1].WeeklyXp);
+    }
 }

@@ -44,23 +44,16 @@ public sealed class TripService : ITripService
                 "Selected transport mode was not found or is inactive."
             );
 
-        var baselineMode = await _db.TransportModes.SingleOrDefaultAsync(mode =>
-            mode.Id == request.BaselineTransportModeId && mode.IsActive
-        )
-            ?? throw new KeyNotFoundException(
-                "Baseline transport mode was not found or is inactive."
-            );
+        var baselineMode = await ResolveBaselineModeAsync(user, request.BaselineTransportModeId);
+        var standardReferenceMode = await ResolveStandardReferenceModeAsync(baselineMode);
+
+        // Provision current-week leagues before mutating user state so the final SaveChangesAsync is atomic.
+        await _leagueService.EnsureCurrentWeekLeaguesAsync();
 
         var actualRoute = await _mapsService.CalculateDistanceAsync(
             request.OriginPlaceId.Trim(),
             request.DestinationPlaceId.Trim(),
             transportMode.ModeName
-        );
-
-        var baselineRoute = await _mapsService.CalculateDistanceAsync(
-            request.OriginPlaceId.Trim(),
-            request.DestinationPlaceId.Trim(),
-            baselineMode.ModeName
         );
 
         var trip = new TripLog
@@ -71,23 +64,21 @@ public sealed class TripService : ITripService
             Destination = request.Destination.Trim(),
             DestinationPlaceId = request.DestinationPlaceId.Trim(),
             DistanceKm = actualRoute.DistanceKm,
-            BaselineDistanceKm = baselineRoute.DistanceKm,
+            BaselineDistanceKm = actualRoute.DistanceKm,
             ActualRouteMode = actualRoute.RouteModeUsed,
             ActualDistanceIsEstimated = actualRoute.IsEstimated,
-            BaselineRouteMode = baselineRoute.RouteModeUsed,
-            BaselineDistanceIsEstimated = baselineRoute.IsEstimated,
+            BaselineRouteMode = actualRoute.RouteModeUsed,
+            BaselineDistanceIsEstimated = actualRoute.IsEstimated,
             TransportModeId = transportMode.Id,
             TransportMode = transportMode,
             BaselineTransportModeId = baselineMode.Id,
             BaselineTransportMode = baselineMode,
         };
 
-        trip.CalculateSavings(_emissionService);
-
-        var xpEarned = (int)Math.Floor(trip.Co2SavedKg * 10);
+        trip.CalculateSavings(_emissionService, standardReferenceMode);
 
         user.AddCo2Saved(trip.Co2SavedKg);
-        user.AddXp(xpEarned);
+        user.AddXp(trip.XpEarned);
 
         var newlyUnlockedBadges = await _badgeService.AwardEligibleBadgesAsync(user);
 
@@ -111,9 +102,66 @@ public sealed class TripService : ITripService
             trip.Co2EmittedKg,
             trip.BaselineCo2EmittedKg,
             trip.Co2SavedKg,
-            xpEarned,
+            trip.XpEarned,
             newlyUnlockedBadges,
             trip.LoggedAt
         );
+    }
+
+    private async Task<TransportMode> ResolveBaselineModeAsync(
+        User user,
+        int? requestedBaselineModeId
+    )
+    {
+        if (requestedBaselineModeId.HasValue)
+        {
+            return await _db.TransportModes.SingleOrDefaultAsync(mode =>
+                mode.Id == requestedBaselineModeId.Value && mode.IsActive
+            )
+                ?? throw new KeyNotFoundException(
+                    "Baseline transport mode was not found or is inactive."
+                );
+        }
+
+        if (user.DefaultBaselineTransportModeId.HasValue)
+        {
+            var profileMode = await _db.TransportModes.SingleOrDefaultAsync(mode =>
+                mode.Id == user.DefaultBaselineTransportModeId.Value && mode.IsActive
+            );
+
+            if (profileMode is not null)
+            {
+                return profileMode;
+            }
+        }
+
+        var defaultCar = await _db
+            .TransportModes.Where(mode => mode.IsActive && mode.ModeName.ToLower() == "car")
+            .FirstOrDefaultAsync();
+
+        if (defaultCar is not null)
+        {
+            return defaultCar;
+        }
+
+        return await _db
+            .TransportModes.Where(mode => mode.IsActive)
+            .OrderByDescending(mode => mode.EmissionFactorPerKm)
+            .FirstOrDefaultAsync()
+            ?? throw new KeyNotFoundException("No active baseline transport mode is available.");
+    }
+
+    private async Task<TransportMode> ResolveStandardReferenceModeAsync(TransportMode fallbackMode)
+    {
+        return await _db
+            .TransportModes.AsNoTracking()
+            .Where(mode => mode.IsActive && mode.ModeName.ToLower() == "car")
+            .FirstOrDefaultAsync()
+            ?? await _db
+                .TransportModes.AsNoTracking()
+                .Where(mode => mode.IsActive)
+                .OrderByDescending(mode => mode.EmissionFactorPerKm)
+                .FirstOrDefaultAsync()
+            ?? fallbackMode;
     }
 }

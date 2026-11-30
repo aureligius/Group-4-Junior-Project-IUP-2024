@@ -160,7 +160,7 @@ public sealed class ChallengeService : IChallengeService
             throw new InvalidOperationException("This challenge has already expired.");
         }
 
-        challenge.AcceptChallenge();
+        challenge.AcceptChallenge(DateTime.UtcNow);
         await _db.SaveChangesAsync();
 
         return await GetOneAsync(challenge, opponentId);
@@ -211,16 +211,16 @@ public sealed class ChallengeService : IChallengeService
                 && trip.LoggedAt >= challenge.StartDate
                 && trip.LoggedAt < challenge.EndDate
             )
-            .Select(trip => new { trip.UserId, trip.Co2SavedKg })
+            .Select(trip => new { trip.UserId, trip.XpEarned })
             .ToListAsync();
 
-        challenge.ChallengerSavedKg = relevantTrips
+        challenge.ChallengerXp = relevantTrips
             .Where(trip => trip.UserId == challenge.ChallengerId)
-            .Sum(trip => trip.Co2SavedKg);
+            .Sum(trip => trip.XpEarned);
 
-        challenge.OpponentSavedKg = relevantTrips
+        challenge.OpponentXp = relevantTrips
             .Where(trip => trip.UserId == challenge.OpponentId)
-            .Sum(trip => trip.Co2SavedKg);
+            .Sum(trip => trip.XpEarned);
 
         if (challenge.EndDate <= now)
         {
@@ -272,8 +272,8 @@ public sealed class ChallengeService : IChallengeService
             opponentUsername,
             challenge.StartDate,
             challenge.EndDate,
-            challenge.ChallengerSavedKg,
-            challenge.OpponentSavedKg,
+            challenge.ChallengerXp,
+            challenge.OpponentXp,
             challenge.Status.ToString(),
             winnerUsername,
             challenge.ChallengerId == currentUserId

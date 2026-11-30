@@ -39,7 +39,20 @@ public partial class LeaderboardView : UserControl
     {
         try
         {
-            _leaderboard = await _shell.Api.GetWeeklyLeaderboardAsync();
+            var leaderboardTask = _shell.Api.GetWeeklyLeaderboardAsync();
+            var baselineTask = TryGetBaselineCarAsync();
+
+            await Task.WhenAll(leaderboardTask, baselineTask);
+
+            _leaderboard = await leaderboardTask;
+            var baselineMode = await baselineTask;
+
+            if (baselineMode is not null)
+            {
+                BaselineBannerText.Text =
+                    $"Baseline: {baselineMode.Name} ({baselineMode.EmissionFactorPerKm:F3} kg CO₂/km) · Green XP is measured against this standard.";
+                BaselineBanner.Visibility = Visibility.Visible;
+            }
 
             ShowRows();
         }
@@ -50,6 +63,23 @@ public partial class LeaderboardView : UserControl
         catch (Exception)
         {
             ShowError("Unable to load the weekly leaderboard. Please log in again.");
+        }
+    }
+
+    private async Task<TransportModeResponse?> TryGetBaselineCarAsync()
+    {
+        try
+        {
+            var modes = await _shell.Api.GetTransportModesAsync();
+
+            return modes.FirstOrDefault(mode =>
+                    mode.Name.Equals("Car", StringComparison.OrdinalIgnoreCase)
+                )
+                ?? modes.OrderByDescending(mode => mode.EmissionFactorPerKm).FirstOrDefault();
+        }
+        catch
+        {
+            return null;
         }
     }
 

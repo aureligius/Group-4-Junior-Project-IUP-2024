@@ -24,7 +24,7 @@ public sealed class CreateTripRequest
     public int TransportModeId { get; init; }
 
     [Range(1, int.MaxValue)]
-    public int BaselineTransportModeId { get; init; }
+    public int? BaselineTransportModeId { get; init; }
 }
 
 public sealed record CreateTripResponse(

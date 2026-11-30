@@ -37,7 +37,7 @@
                     Content="REFRESH"
                     Style="{StaticResource Button.GameSmall}" />
             </Grid>
-            <TextBlock Style="{StaticResource Text.Subtitle}" Text="Challenge another player: whoever saves more CO₂ before the time runs out wins." />
+            <TextBlock Style="{StaticResource Text.Subtitle}" Text="Challenge another player: whoever earns more Green XP before time runs out wins." />
 
             <Grid Margin="0,24,0,0">
                 <Grid.ColumnDefinitions>

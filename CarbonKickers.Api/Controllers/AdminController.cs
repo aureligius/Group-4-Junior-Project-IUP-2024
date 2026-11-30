@@ -28,7 +28,14 @@ public sealed class AdminController : ControllerBase
     [ProducesResponseType(typeof(CreateWeeklyLeaguesResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<CreateWeeklyLeaguesResponse>> CreateCurrentWeekLeagues()
     {
-        return Ok(await _adminService.CreateCurrentWeekLeaguesAsync());
+        try
+        {
+            return Ok(await _adminService.CreateCurrentWeekLeaguesAsync());
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
     }
 
     [HttpGet("league-tier-rules")]

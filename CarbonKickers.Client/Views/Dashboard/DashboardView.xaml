@@ -104,6 +104,10 @@
                                         Foreground="{StaticResource Brush.Peach}"
                                         Text="0" />
                                     <Run Text="trips" />
+                                    <Run
+                                        x:Name="BaselineRunText"
+                                        Foreground="{StaticResource Brush.GameMuted}"
+                                        Text="" />
                                 </TextBlock>
                                 <TextBlock
                                     x:Name="NextTierText"

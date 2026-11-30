@@ -24,7 +24,8 @@ public sealed class ApiClient
     {
         _httpClient = new HttpClient(new SessionExpiryHandler(this))
         {
-            BaseAddress = new Uri("http://localhost:5211/"),
+            BaseAddress = new Uri("https://localhost:7211/"),
+            // BaseAddress = new Uri("https://jun-pro.vercel.app/"),
             // HttpClient waits 100 s by default. Saving a trip makes two Google route calls
             // (15 s limit each on the API), so 30 s covers a slow save without a long freeze.
             Timeout = TimeSpan.FromSeconds(30),
@@ -259,6 +260,31 @@ public sealed class ApiClient
         return await _httpClient.GetFromJsonAsync<List<UserSearchResponse>>(
             $"api/users/search?query={encodedQuery}"
         ) ?? [];
+    }
+
+    public async Task<UserProfileResponse> GetMyProfileAsync()
+    {
+        return await _httpClient.GetFromJsonAsync<UserProfileResponse>("api/users/me/profile")
+            ?? throw new InvalidOperationException("The API returned an invalid profile response.");
+    }
+
+    public async Task<UserProfileResponse> UpdateMyBaselineAsync(int transportModeId)
+    {
+        var response = await _httpClient.PutAsJsonAsync(
+            "api/users/me/baseline",
+            new UpdateBaselineTransportModeRequest { TransportModeId = transportModeId }
+        );
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                await ReadErrorMessageAsync(response)
+                    ?? $"The API rejected the baseline update (HTTP {(int)response.StatusCode})."
+            );
+        }
+
+        return await response.Content.ReadFromJsonAsync<UserProfileResponse>()
+            ?? throw new InvalidOperationException("The API returned an invalid profile response.");
     }
 
     private async Task<ChallengeResponse> ReadChallengeResponseAsync(HttpResponseMessage response)

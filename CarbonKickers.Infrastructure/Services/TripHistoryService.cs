@@ -35,7 +35,7 @@ public sealed class TripHistoryService : ITripHistoryService
                 trip.Co2EmittedKg,
                 trip.BaselineCo2EmittedKg,
                 trip.Co2SavedKg,
-                (int)Math.Floor(trip.Co2SavedKg * 10),
+                trip.XpEarned,
                 trip.LoggedAt
             ))
             .ToListAsync();

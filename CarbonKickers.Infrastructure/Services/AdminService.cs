@@ -1,4 +1,5 @@
 using CarbonKickers.Application.Admin;
+using CarbonKickers.Application.Leagues;
 using CarbonKickers.Domain.Entities;
 using CarbonKickers.Domain.Enums;
 using CarbonKickers.Infrastructure.Data;
@@ -10,10 +11,12 @@ namespace CarbonKickers.Infrastructure.Services;
 public sealed class AdminService : IAdminService
 {
     private readonly AppDbContext _db;
+    private readonly IWeeklyLeagueProvisioner _leagueProvisioner;
 
-    public AdminService(AppDbContext db)
+    public AdminService(AppDbContext db, IWeeklyLeagueProvisioner? leagueProvisioner = null)
     {
         _db = db;
+        _leagueProvisioner = leagueProvisioner ?? new WeeklyLeagueProvisioner(db);
     }
 
     public async Task<AdminSummaryResponse> GetSummaryAsync()
@@ -46,63 +49,9 @@ public sealed class AdminService : IAdminService
         );
     }
 
-    public async Task<CreateWeeklyLeaguesResponse> CreateCurrentWeekLeaguesAsync()
+    public Task<CreateWeeklyLeaguesResponse> CreateCurrentWeekLeaguesAsync()
     {
-        var now = DateTime.UtcNow;
-        var daysSinceMonday = ((int)now.DayOfWeek + 6) % 7;
-
-        var weekStartUtc = now.Date.AddDays(-daysSinceMonday);
-        var weekEndUtc = weekStartUtc.AddDays(7);
-
-        var definitions = await _db
-            .LeagueTierRules.Where(rule => rule.IsActive)
-            .OrderBy(rule => rule.MinXp)
-            .ToListAsync();
-
-        ValidateLeagueTierRules(definitions);
-
-        foreach (var definition in definitions)
-        {
-            var exists = await _db.Leagues.AnyAsync(league =>
-                league.TierName == definition.TierName
-                && league.StartDate == weekStartUtc
-                && league.EndDate == weekEndUtc
-            );
-
-            if (exists)
-            {
-                continue;
-            }
-
-            _db.Leagues.Add(
-                new League
-                {
-                    TierName = definition.TierName,
-                    MinXp = definition.MinXp,
-                    MaxXp = definition.MaxXp ?? int.MaxValue,
-                    StartDate = weekStartUtc,
-                    EndDate = weekEndUtc,
-                }
-            );
-        }
-
-        await _db.SaveChangesAsync();
-
-        var leagues = await _db
-            .Leagues.AsNoTracking()
-            .Where(league => league.StartDate == weekStartUtc && league.EndDate == weekEndUtc)
-            .OrderBy(league => league.MinXp)
-            .Select(league => new LeagueAdminResponse(
-                league.Id,
-                league.TierName,
-                league.MinXp,
-                league.MaxXp,
-                league.StartDate,
-                league.EndDate
-            ))
-            .ToListAsync();
-
-        return new CreateWeeklyLeaguesResponse(weekStartUtc, weekEndUtc, leagues);
+        return _leagueProvisioner.EnsureCurrentWeekLeaguesAsync(throwOnInvalidRules: true);
     }
 
     public async Task<IReadOnlyList<LeagueTierRuleAdminResponse>> GetLeagueTierRulesAsync()
@@ -347,60 +296,6 @@ public sealed class AdminService : IAdminService
             throw new InvalidOperationException(
                 "Maximum XP must be greater than or equal to minimum XP."
             );
-        }
-    }
-
-    private static void ValidateLeagueTierRules(IReadOnlyList<LeagueTierRule> rules)
-    {
-        if (rules.Count == 0)
-        {
-            throw new InvalidOperationException(
-                "At least one active league tier rule is required."
-            );
-        }
-
-        if (rules[0].MinXp != 0)
-        {
-            throw new InvalidOperationException("The first active tier must start at 0 XP.");
-        }
-
-        for (var index = 0; index < rules.Count; index++)
-        {
-            var rule = rules[index];
-
-            if (rule.MaxXp is not null && rule.MaxXp < rule.MinXp)
-            {
-                throw new InvalidOperationException(
-                    $"The {rule.TierName} tier has an invalid XP range."
-                );
-            }
-
-            var isLastRule = index == rules.Count - 1;
-
-            if (!isLastRule)
-            {
-                if (rule.MaxXp is null)
-                {
-                    throw new InvalidOperationException(
-                        "Only the final active tier can have no maximum XP."
-                    );
-                }
-
-                var nextRule = rules[index + 1];
-
-                if (nextRule.MinXp != rule.MaxXp.Value + 1)
-                {
-                    throw new InvalidOperationException(
-                        "Active tier ranges must be continuous, with no gaps or overlaps."
-                    );
-                }
-            }
-            else if (rule.MaxXp is not null)
-            {
-                throw new InvalidOperationException(
-                    "The final active tier must have no maximum XP."
-                );
-            }
         }
     }
 

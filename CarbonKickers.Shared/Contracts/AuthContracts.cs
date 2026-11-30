@@ -3,7 +3,8 @@ namespace CarbonKickers.Shared.Contracts;
 public sealed record RegisterRequest(
     string Username,
     string Email,
-    string Password);
+    string Password,
+    int? DefaultBaselineTransportModeId = null);
 
 public sealed record LoginRequest(
     string Email,
