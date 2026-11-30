@@ -29,6 +29,8 @@
 
 * **Hosted Backend API:** `https://jun-pro.vercel.app/` (containerized ASP.NET Core Web API connected to Neon PostgreSQL; Swagger UI is available at `/swagger` when running locally in `Development`).
 * **Desktop Client (`CarbonKickers.Client`):** Native Windows WPF app pre-configured in [ApiClient.cs](CarbonKickers.Client/Services/ApiClient.cs) to connect to the hosted API.
+  * **Quick Demo (Standalone `.exe`):** Download `CarbonKickers.Client.exe` from the repository's **Releases** page (`https://github.com/aureligius/Group-4-Junior-Project-IUP-2024/releases`) and run it on Windows 10/11 (no .NET SDK required; if Windows SmartScreen prompts for an unsigned app, click **More info** → **Run anyway**).
+  * **Run from Source:** Clone the repo and run `dotnet run --project CarbonKickers.Client`.
 * **Member Demo Access:**
   1. Launch the desktop client (see setup below).
   2. Click **Create an account** on the login screen.
